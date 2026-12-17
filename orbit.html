@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit: see who you're drifting from</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sky:#090D22; --panel:#151B3D; --panel2:#1E2552; --line:rgba(178,186,255,.14);
+  --text:#ECEAFF; --muted:#9AA0CF; --faint:#6B71A0;
+  --sun:#FFC56B; --sun2:#FF8A5C; --accent:#8C9BFF;
+  --ok:#5EF2C2; --soon:#F7C948; --over:#FF7B6B; --drift:#A08CFF; --bday:#FF8FD1;
+  --display:'Bricolage Grotesque','Avenir Next','Segoe UI',system-ui,sans-serif;
+  --body:'Figtree','Avenir Next','Segoe UI',system-ui,sans-serif;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--text);font:16px/1.5 var(--body);min-height:100%;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* sky */
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(1100px 650px at 78% -8%, rgba(124,96,255,.20), transparent 62%),
+    radial-gradient(900px 600px at -8% 108%, rgba(0,190,170,.10), transparent 60%),
+    var(--sky)}
+.star{position:absolute;border-radius:50%;background:#fff}
+.star.tw{animation:tw 5s ease-in-out infinite}
+@keyframes tw{50%{opacity:.12}}
+
+/* layout */
+.app{max-width:1240px;margin:0 auto;padding:20px clamp(14px,3vw,32px) 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px 20px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}
+.brand h1{font-family:var(--display);font-size:clamp(30px,4vw,42px);font-weight:760;letter-spacing:-.025em;margin:0;line-height:1}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.top-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+.btn{font:600 14px/1 var(--body);border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 16px;border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s,filter .15s;white-space:nowrap}
+.btn:hover{background:var(--panel2);border-color:rgba(178,186,255,.32)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--sun),var(--sun2));color:#2A1405;border-color:transparent}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--over);border-color:rgba(255,123,107,.35);background:transparent}
+.btn.danger.solid{background:var(--over);color:#2A0A05;border-color:transparent}
+.btn.ghost{background:transparent}
+.btn.small{padding:8px 12px;font-size:13px}
+.link{background:none;border:0;color:var(--accent);font:600 13px var(--body);cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--text)}
+
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 13px var(--body);padding:8px 14px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--text)}
+
+.controls{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;margin:22px 0 4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:transparent;color:var(--muted);font:500 13px var(--body);padding:7px 13px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
+.ahead{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;font-size:14px}
+.ahead label{font-weight:600}
+.ahead input[type=range]{accent-color:var(--sun);width:min(220px,48vw)}
+.ahead output{color:var(--muted);min-width:9ch}
+
+.stage-wrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:start;margin-top:10px}
+@media (max-width:900px){.stage-wrap{grid-template-columns:1fr}}
+
+/* orbit */
+.stage{position:relative;width:100%;display:flex;justify-content:center}
+.orbit{position:relative}
+.rings{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sun{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:0;padding:0;cursor:pointer;z-index:3;
+  background:radial-gradient(circle at 36% 30%,#FFEBC0,var(--sun) 46%,var(--sun2));
+  box-shadow:0 0 36px 6px rgba(255,170,90,.38),0 0 120px 34px rgba(255,140,80,.14);
+  display:grid;place-items:center;font-family:var(--display);font-weight:760;color:#3A1A06;overflow:hidden;transition:box-shadow .3s}
+.sun:hover{box-shadow:0 0 44px 10px rgba(255,170,90,.5),0 0 140px 40px rgba(255,140,80,.18)}
+.sun img{width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid var(--sun)}
+.sun-tag{position:absolute;left:50%;top:50%;transform:translateX(-50%);font:700 12px var(--body);color:var(--sun);pointer-events:none;z-index:3}
+
+.planet{position:absolute;left:50%;top:50%;padding:0;border:0;background:none;cursor:pointer;border-radius:50%;z-index:2;will-change:transform;transition:opacity .45s}
+.planet .face{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background-size:cover;background-position:center;font-family:var(--display);font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35);
+  box-shadow:0 0 0 2px var(--c),0 0 18px -2px var(--c);transition:box-shadow .4s,filter .5s,transform .2s}
+.planet:hover .face,.planet:focus-visible .face{transform:scale(1.14)}
+.planet.sel{z-index:4}
+.planet.sel .face{box-shadow:0 0 0 2px var(--sky),0 0 0 4px var(--c),0 0 30px 4px var(--c)}
+.planet.s-drift .face{filter:saturate(.4) brightness(.78)}
+.planet.dim{opacity:.1;pointer-events:none}
+.planet .tag{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:5px;font:600 11px var(--body);color:var(--text);white-space:nowrap;text-shadow:0 1px 4px #000;opacity:.85;max-width:96px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.trails{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.burst{position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--c);opacity:0;pointer-events:none}
+
+.stage-btn{position:absolute;top:0;left:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap}
+.stage-btn .btn[aria-pressed="false"]{color:var(--soon);border-color:rgba(247,201,72,.4)}
+@media (max-width:900px){.stage{flex-wrap:wrap}.stage-btn{position:static;width:100%;margin-bottom:10px}}
+.preview-tag{position:absolute;top:0;right:0;z-index:5;background:rgba(247,201,72,.14);color:var(--soon);border:1px solid rgba(247,201,72,.35);font:600 13px var(--body);padding:7px 12px;border-radius:999px}
+
+.empty{position:absolute;left:50%;top:63%;transform:translateX(-50%);width:min(380px,92%);z-index:6;text-align:center;
+  background:rgba(21,27,61,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:22px;padding:22px}
+.empty h2{font:720 22px/1.2 var(--display);margin:0 0 6px;letter-spacing:-.01em}
+.empty p{margin:0 0 16px;color:var(--muted);font-size:14.5px}
+.empty .row-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* side */
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:rgba(21,27,61,.72);border:1px solid var(--line);border-radius:20px;padding:18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.card h2{font:700 17px var(--display);margin:0 0 10px;letter-spacing:-.01em}
+.legend-row{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;padding:7px 0}
+.legend-row strong{font-size:14.5px}
+.legend-row small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35}
+.legend-row b{font:700 22px var(--display);color:var(--c)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:none}
+.mini{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;width:100%;background:none;border:0;color:var(--text);text-align:left;padding:7px 6px;margin:0 -6px;border-radius:12px;cursor:pointer;font:inherit;width:calc(100% + 12px)}
+.mini:hover{background:rgba(255,255,255,.05)}
+.mini .nm{font-weight:600;font-size:14px;line-height:1.25}
+.mini .sub{font-size:12.5px;color:var(--muted)}
+.mini .due{font-size:12.5px;font-weight:600;color:var(--c);white-space:nowrap}
+.hint{color:var(--faint);font-size:12.5px;margin:10px 0 0}
+.muted{color:var(--muted)}
+
+/* list */
+.list{display:flex;flex-direction:column;gap:22px;width:100%}
+.list h3{display:flex;align-items:center;gap:9px;font:700 16px var(--display);margin:0 0 10px}
+.list .count{color:var(--muted);font:500 13px var(--body)}
+.row{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);background:rgba(21,27,61,.6);border-radius:16px;color:var(--text);cursor:pointer;font:inherit;margin-bottom:8px;transition:background .15s,border-color .15s}
+.row:hover{background:rgba(30,37,82,.8);border-color:rgba(178,186,255,.28)}
+.row .name{font-weight:600}
+.row .meta{color:var(--muted);font-size:13px}
+.row .right{font-size:13px;font-weight:600;color:var(--c);text-align:right;white-space:nowrap}
+.bar{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;background:var(--c);border-radius:inherit;transition:width .5s}
+
+.avatar{display:grid;place-items:center;border-radius:50%;background-size:cover;background-position:center;font-family:var(--display);font-weight:700;color:#fff;box-shadow:0 0 0 2px var(--c);flex:none;border:0;padding:0;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+/* drawer */
+.backdrop{position:fixed;inset:0;background:rgba(4,6,18,.55);z-index:40;animation:fade .2s}
+@media (min-width:901px){.backdrop{display:none}}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(410px,100%);z-index:50;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;
+  animation:slideIn .3s cubic-bezier(.2,.8,.2,1);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:-24px 0 60px rgba(0,0,0,.45)}
+@media (max-width:900px){.drawer{top:auto;left:0;width:100%;max-height:88%;border-left:0;border-top:1px solid var(--line);border-radius:24px 24px 0 0;animation-name:slideUp}}
+.drawer-scroll{overflow-y:auto;padding:24px 22px 18px;flex:1}
+.close{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:20px;line-height:1;cursor:pointer;z-index:2}
+@media (max-width:900px){.close{top:14px}}
+.hero{display:flex;gap:16px;align-items:center;padding-right:40px}
+.who{font:740 25px/1.15 var(--display);margin:0 0 7px;letter-spacing:-.015em}
+.pill{display:inline-block;font:600 12px var(--body);padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);margin:0 6px 4px 0}
+.status-box{margin-top:18px;padding:14px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent)}
+.status-box .st{display:flex;align-items:center;gap:8px;color:var(--c);font-weight:700}
+.status-box p{margin:4px 0 0;font-size:14px;color:var(--text)}
+.log{margin-top:16px;background:var(--panel2);border-radius:18px;padding:16px}
+.section{margin-top:22px}
+.drawer h3{font:700 15px var(--display);margin:0 0 10px}
+.types{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}
+.type{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 12px var(--body);cursor:pointer;transition:border-color .15s,transform .1s,background .15s}
+.type span{font-size:21px;line-height:1.1}
+.type:hover{border-color:var(--ok);background:rgba(94,242,194,.07)}
+.type:active{transform:scale(.94)}
+.notes{margin:0;white-space:pre-wrap;color:var(--text);font-size:14.5px;line-height:1.55}
+.history{list-style:none;margin:0;padding:0}
+.history li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.history li:last-child{border-bottom:0}
+.history .ic{font-size:18px;line-height:1.4}
+.history p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.del{background:none;border:0;color:var(--faint);cursor:pointer;font-size:19px;line-height:1;padding:4px 7px;border-radius:8px}
+.del:hover{color:var(--over);background:rgba(255,123,107,.1)}
+.drawer-foot{display:flex;gap:10px;padding:14px 22px;border-top:1px solid var(--line)}
+.drawer-foot .btn{flex:1}
+
+/* inputs */
+input:not([type=range]):not([type=checkbox]),textarea,select{font:inherit;font-size:15px;color:var(--text);background:rgba(9,13,34,.7);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input:not([type=range]):not([type=checkbox]):focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(140,155,255,.2)}
+select{width:auto;min-width:130px;cursor:pointer}
+select:disabled{opacity:.5;cursor:not-allowed}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ok);flex:none;cursor:pointer}
+input[type=search]::-webkit-search-cancel-button{filter:invert(.7)}
+input[type=date]{color-scheme:dark}
+textarea{resize:vertical;min-height:76px}
+.inline{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--muted)}
+.inline input:not([type=checkbox]):not([type=range]){width:auto}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(4,6,18,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:60;display:grid;place-items:center;padding:16px;animation:fade .2s}
+.modal{width:min(530px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:24px;animation:pop .24s cubic-bezier(.2,.8,.2,1)}
+.modal.small{width:min(420px,100%)}
+.modal-title{font:740 23px/1.2 var(--display);margin:0 0 16px;letter-spacing:-.015em}
+@media (max-width:600px){.modal-bg{place-items:end center;padding:0}.modal{border-radius:24px 24px 0 0;max-height:92vh;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));animation-name:slideUp}}
+.field{margin-top:18px}
+.label{display:block;font:600 13.5px var(--body);color:var(--muted);margin-bottom:8px}
+.photo-pick{display:flex;align-items:center;gap:16px}
+.photo-pick .avatar{cursor:pointer}
+.photo-pick .hint{margin:4px 0 0}
+.err{color:var(--over);font-size:13.5px;margin:12px 0 0}
+.modal-actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:26px;flex-wrap:wrap}
+.modal-actions .right{display:flex;gap:10px;margin-left:auto}
+
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--sky);font:600 14px var(--body);padding:12px 18px;border-radius:999px;z-index:80;box-shadow:0 10px 40px rgba(0,0,0,.45);animation:toastIn .3s cubic-bezier(.2,.8,.2,1);max-width:calc(100% - 32px);text-align:center}
+.foot{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:44px;color:var(--faint);font-size:13px}
+
+/* phone: tuck the panel down after logging so the planet's move is visible */
+.peek{display:none;align-items:center;gap:8px;padding:12px 14px 12px 18px;height:72px;border-bottom:1px solid var(--line)}
+.peek-main{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;color:var(--text);text-align:left;cursor:pointer;padding:0;font:inherit;min-width:0}
+.peek-main strong{display:block;font-size:15px;line-height:1.25}
+.peek-main small{display:block;color:var(--muted);font-size:13px}
+.peek-x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:20px;line-height:1;cursor:pointer;flex:none}
+@media (max-width:900px){
+  .drawer{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .drawer.min{transform:translateY(calc(100% - 72px))}
+  .drawer.min .peek{display:flex}
+  .drawer.min > .close{display:none}
+  .backdrop{transition:opacity .3s}
+  .backdrop.min{opacity:0;pointer-events:none}
+}
+
+/* birthdays */
+.planet.bday::after{content:'';position:absolute;inset:-7px;border-radius:50%;box-shadow:0 0 0 2px var(--bday),0 0 22px 6px rgba(255,143,209,.45);animation:bglow 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes bglow{50%{opacity:.3}}
+.cake{position:absolute;top:-8px;right:-8px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none}
+.pin{position:absolute;top:-9px;left:-7px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none}
+.follow-box{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(140,155,255,.08);border:1px solid rgba(140,155,255,.3);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.follow-box.due{background:rgba(247,201,72,.09);border-color:rgba(247,201,72,.4)}
+.follow-box.late{background:rgba(255,123,107,.09);border-color:rgba(255,123,107,.42)}
+.follow-box .when{font-weight:700;font-size:14px}
+.follow-box.due .when{color:var(--soon)}
+.follow-box.late .when{color:var(--over)}
+.follow-box .what{margin:3px 0 0;font-size:14px;color:var(--text)}
+.follow-box .btn{flex:none}
+.tz-box{margin-top:16px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tz-box.warn{background:rgba(160,140,255,.10);border-color:rgba(160,140,255,.4)}
+.tz-box .when{font-weight:700;font-size:15px}
+.tz-box .what{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.tz-warn{font:600 13px var(--body);color:#D9CCFF;background:rgba(160,140,255,.18);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.bday-note{margin-top:12px;padding:10px 14px;border-radius:14px;background:rgba(255,143,209,.1);border:1px solid rgba(255,143,209,.35);color:#FFC2E6;font-weight:600;font-size:14px}
+
+/* talking points */
+.point-add{display:flex;gap:8px}
+.point-add .btn{flex:none}
+.points{list-style:none;margin:10px 0 0;padding:0}
+.points li{display:flex;align-items:center;gap:8px;padding:5px 0}
+.points label{display:flex;align-items:flex-start;gap:10px;flex:1;cursor:pointer;font-size:14.5px;line-height:1.4}
+.points label input{margin-top:1px}
+.points li.done label span{text-decoration:line-through;color:var(--faint)}
+
+/* editing a catch-up */
+.history li.editing{display:block;padding:12px 0}
+.hist-btns{display:flex;gap:2px}
+.del.edit{font-size:16px}
+.del.edit:hover{color:var(--accent);background:rgba(140,155,255,.12)}
+.type[aria-pressed="true"]{border-color:var(--ok);background:rgba(94,242,194,.13)}
+.types.compact{margin-top:0}
+.types.compact .type{padding:7px 2px;font-size:11px}
+.types.compact .type span{font-size:17px}
+.edit-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.edit-row input[type=date]{width:auto;flex:none}
+.edit-row input[type=text]{flex:1;min-width:140px}
+.edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+
+/* search */
+.search{position:relative;width:min(260px,100%)}
+.search input[type=search]{padding-left:38px;border-radius:999px;font-size:14px;padding-top:8px;padding-bottom:8px}
+.search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.results{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:250px;list-style:none;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;z-index:30;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.results .mini{margin:0;width:100%}
+.results .mini.hi{background:rgba(255,255,255,.07)}
+.results .none{padding:10px;color:var(--muted);font-size:14px}
+.no-match{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:5;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:14px;padding:8px 14px;border-radius:999px;white-space:nowrap}
+
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.96) translateY(8px)}}
+@keyframes slideIn{from{transform:translateX(100%)}}
+@keyframes slideUp{from{transform:translateY(100%)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}}
+
+@media (max-width:560px){
+  .brand p{display:none}
+  .top-actions .btn.primary{padding:10px 14px}
+  .types{gap:5px}
+  .type{font-size:11px}
+}
+/* message ideas */
+.ideas-btn{width:100%;padding:12px 16px;background:linear-gradient(135deg,rgba(140,155,255,.24),rgba(160,140,255,.10));border-color:rgba(140,155,255,.45)}
+.ideas-loading{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;margin-bottom:8px}
+.spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:var(--accent);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.idea-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.idea{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.idea p{margin:6px 0 0;font-size:14.5px;line-height:1.5;user-select:text;-webkit-user-select:text}
+.idea-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.idea-tone{font:600 12.5px var(--body);color:var(--muted)}
+.idea.skel{height:72px;margin-top:8px;background:linear-gradient(90deg,var(--panel2) 0%,rgba(255,255,255,.07) 50%,var(--panel2) 100%);background-size:200% 100%;animation:shimmer 1.3s ease-in-out infinite}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.ideas-again{margin-top:10px}
+.met{margin:0 0 6px;color:var(--muted);font-size:14px}
+
+/* Animations off (the in-app switch; it starts off when the device asks for reduced motion) */
+html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+/* Orbit: a visual friendship tracker. React 18 + htm (JSX-like templates, no build step). */
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+const html = htm.bind(React.createElement);
+
+/* ---------- constants ---------- */
+const STORE_KEY = 'orbit:v1';
+const STATUS = {
+  ok:    { label: 'On track', color: '#5EF2C2', desc: 'Talked recently' },
+  soon:  { label: 'Due soon', color: '#F7C948', desc: 'Catch-up coming up' },
+  over:  { label: 'Overdue',  color: '#FF7B6B', desc: 'Past your catch-up goal' },
+  drift: { label: 'Drifting', color: '#A08CFF', desc: 'More than twice your goal' },
+};
+const ORDER = ['ok', 'soon', 'over', 'drift'];
+const RANK = { ok: 0, soon: 1, over: 2, drift: 3 };
+// ratio = days since contact / catch-up frequency. Each band: [ratioFrom, ratioTo, radiusFrom, radiusTo] (radius as a fraction of orbit size)
+const BANDS = { ok: [0, .75, .185, .245], soon: [.75, 1, .27, .32], over: [1, 2, .35, .405], drift: [2, 4, .435, .47] };
+const RING_EDGES = [.155, .258, .335, .42, .495];
+const TYPES = [
+  { key: 'call',     label: 'Call',     phrase: 'a call',       icon: '📞' },
+  { key: 'text',     label: 'Text',     phrase: 'a text',       icon: '💬' },
+  { key: 'video',    label: 'Video',    phrase: 'a video call', icon: '🎥' },
+  { key: 'coffee',   label: 'Coffee',   phrase: 'coffee',       icon: '☕' },
+  { key: 'inperson', label: 'Hang out', phrase: 'a hangout',    icon: '🤝' },
+];
+const FREQS = [{ d: 7, l: 'Weekly' }, { d: 14, l: 'Every 2 weeks' }, { d: 30, l: 'Monthly' }, { d: 90, l: 'Every 3 months' }];
+const DEFAULT_GROUPS = ['Family', 'Friends', 'College', 'Work', 'Back home', 'Networking'];
+const BDAY_SOON = 7; // a planet glows this many days before a birthday
+
+/* ---------- date helpers (local dates as YYYY-MM-DD) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayISO = () => toISO(new Date());
+const addDays = (iso, n) => { const d = parseISO(iso); d.setDate(d.getDate() + n); return toISO(d); };
+const diffDays = (from, to) => Math.round((parseISO(to) - parseISO(from)) / 86400000);
+const fmtDate = iso => { const d = parseISO(iso); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }); };
+const relDay = (iso, today) => { const d = diffDays(iso, today); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? `${d} days ago` : fmtDate(iso); };
+
+/* ---------- misc helpers ---------- */
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+const hashStr = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const typeOf = k => TYPES.find(t => t.key === k) || TYPES[0];
+const firstName = n => n.trim().split(/\s+/)[0];
+const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const freqLabel = d => { const f = FREQS.find(f => f.d === d); return f ? f.l.toLowerCase() : `every ${d} days`; };
+const faceStyle = (photo, name) => photo
+  ? { backgroundImage: `url("${photo}")` }
+  : { backgroundImage: (h => `linear-gradient(135deg,hsl(${h} 72% 64%),hsl(${(h + 55) % 360} 62% 40%))`)(hashStr(name || '?') % 360) };
+
+/* ---------- drift logic ---------- */
+const statusOf = r => r < .75 ? 'ok' : r <= 1 ? 'soon' : r < 2 ? 'over' : 'drift';
+function radiusFor(ratio) {
+  const [a, b, r1, r2] = BANDS[statusOf(ratio)];
+  const t = Math.min(1, Math.max(0, (ratio - a) / (b - a)));
+  return r1 + (r2 - r1) * t;
+}
+function lastContact(p, interactions) {
+  let last = p.since;
+  for (const i of interactions) if (i.personId === p.id && i.date > last) last = i.date;
+  return last;
+}
+function measure(p, interactions, now) {
+  const last = lastContact(p, interactions);
+  const days = Math.max(0, diffDays(last, now));
+  const ratio = days / p.freq;
+  return { last, days, ratio, status: statusOf(ratio), dueIn: p.freq - days };
+}
+const sinceText = m => m.days === 0 ? 'Talked today' : m.days === 1 ? 'Last talked yesterday' : `Last talked ${m.days} days ago`;
+function dueText(m) {
+  if (m.dueIn > 1) return `Next catch-up in ${m.dueIn} days`;
+  if (m.dueIn === 1) return 'Catch-up due tomorrow';
+  if (m.dueIn === 0) return 'Catch-up due today';
+  return `${-m.dueIn} day${m.dueIn === -1 ? '' : 's'} overdue`;
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease-in-out
+const LOG_GLIDE = 3.4; // seconds a planet takes to drift back toward the sun after you log a catch-up
+const shortDue = m => m.dueIn > 0 ? `Due in ${m.dueIn}d` : m.dueIn === 0 ? 'Due today' : `${-m.dueIn}d late`;
+
+/* ---------- time zones: person.timeZone = { city, tz } or null (tz is an IANA zone like "Asia/Kolkata") ---------- */
+const TZ_REGIONS = [
+  ['Americas', [['Anchorage', 'USA', 'America/Anchorage'], ['Bogotá', 'Colombia', 'America/Bogota'], ['Buenos Aires', 'Argentina', 'America/Argentina/Buenos_Aires'], ['Chicago', 'USA', 'America/Chicago'], ['Denver', 'USA', 'America/Denver'], ['Honolulu', 'USA', 'Pacific/Honolulu'], ['Lima', 'Peru', 'America/Lima'], ['Los Angeles', 'USA', 'America/Los_Angeles'], ['Mexico City', 'Mexico', 'America/Mexico_City'], ['New York', 'USA', 'America/New_York'], ['Phoenix', 'USA', 'America/Phoenix'], ['San Francisco', 'USA', 'America/Los_Angeles'], ['Santiago', 'Chile', 'America/Santiago'], ['São Paulo', 'Brazil', 'America/Sao_Paulo'], ['Seattle', 'USA', 'America/Los_Angeles'], ['Toronto', 'Canada', 'America/Toronto'], ['Vancouver', 'Canada', 'America/Vancouver']]],
+  ['Europe & Africa', [['Amsterdam', 'Netherlands', 'Europe/Amsterdam'], ['Athens', 'Greece', 'Europe/Athens'], ['Berlin', 'Germany', 'Europe/Berlin'], ['Cairo', 'Egypt', 'Africa/Cairo'], ['Dublin', 'Ireland', 'Europe/Dublin'], ['Istanbul', 'Türkiye', 'Europe/Istanbul'], ['Johannesburg', 'South Africa', 'Africa/Johannesburg'], ['Lagos', 'Nigeria', 'Africa/Lagos'], ['Lisbon', 'Portugal', 'Europe/Lisbon'], ['London', 'UK', 'Europe/London'], ['Madrid', 'Spain', 'Europe/Madrid'], ['Moscow', 'Russia', 'Europe/Moscow'], ['Nairobi', 'Kenya', 'Africa/Nairobi'], ['Paris', 'France', 'Europe/Paris'], ['Rome', 'Italy', 'Europe/Rome'], ['Stockholm', 'Sweden', 'Europe/Stockholm']]],
+  ['Middle East & South Asia', [['Bengaluru', 'India', 'Asia/Kolkata'], ['Chennai', 'India', 'Asia/Kolkata'], ['Delhi', 'India', 'Asia/Kolkata'], ['Dhaka', 'Bangladesh', 'Asia/Dhaka'], ['Dubai', 'UAE', 'Asia/Dubai'], ['Hyderabad', 'India', 'Asia/Kolkata'], ['Karachi', 'Pakistan', 'Asia/Karachi'], ['Kathmandu', 'Nepal', 'Asia/Kathmandu'], ['Kolkata', 'India', 'Asia/Kolkata'], ['Mumbai', 'India', 'Asia/Kolkata'], ['Pune', 'India', 'Asia/Kolkata'], ['Riyadh', 'Saudi Arabia', 'Asia/Riyadh'], ['Tehran', 'Iran', 'Asia/Tehran'], ['Tel Aviv', 'Israel', 'Asia/Jerusalem']]],
+  ['East Asia & Pacific', [['Auckland', 'New Zealand', 'Pacific/Auckland'], ['Bangkok', 'Thailand', 'Asia/Bangkok'], ['Beijing', 'China', 'Asia/Shanghai'], ['Ho Chi Minh City', 'Vietnam', 'Asia/Ho_Chi_Minh'], ['Hong Kong', 'China', 'Asia/Hong_Kong'], ['Jakarta', 'Indonesia', 'Asia/Jakarta'], ['Kuala Lumpur', 'Malaysia', 'Asia/Kuala_Lumpur'], ['Manila', 'Philippines', 'Asia/Manila'], ['Melbourne', 'Australia', 'Australia/Melbourne'], ['Perth', 'Australia', 'Australia/Perth'], ['Seoul', 'South Korea', 'Asia/Seoul'], ['Shanghai', 'China', 'Asia/Shanghai'], ['Singapore', 'Singapore', 'Asia/Singapore'], ['Sydney', 'Australia', 'Australia/Sydney'], ['Taipei', 'Taiwan', 'Asia/Taipei'], ['Tokyo', 'Japan', 'Asia/Tokyo']]],
+];
+const tzOk = tz => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch (e) { return false; } };
+const CITY_GROUPS = TZ_REGIONS.map(([region, rows]) => [region, rows.filter(r => tzOk(r[2])).map(([city, country, tz]) => ({ city, country, tz }))]);
+const CITIES = CITY_GROUPS.flatMap(([, rows]) => rows);
+// Their wall clock right now: { text "9:14 PM", iso date, hour, dayDiff vs my date, diffMin vs my clock, warn }
+function theirTime(tz, date = new Date()) {
+  if (!tz || !tzOk(tz)) return null;
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const g = t => Number((parts.find(x => x.type === t) || {}).value);
+  const y = g('year'), mo = g('month'), d = g('day'), h = g('hour') % 24, mi = g('minute');
+  const iso = `${y}-${pad(mo)}-${pad(d)}`;
+  const diffMin = Math.round((Date.UTC(y, mo - 1, d, h, mi) - Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes())) / 60000);
+  const text = new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(date);
+  const warn = h >= 22 || h < 6 ? 'Late night there' : h < 8 ? 'Early morning there' : null;
+  return { text, iso, hour: h, dayDiff: diffDays(toISO(date), iso), diffMin, warn };
+}
+const gapText = m => {
+  if (m === 0) return 'same time as you';
+  const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60;
+  return `${h ? h + 'h' : ''}${h && mm ? ' ' : ''}${mm ? mm + 'm' : ''} ${m > 0 ? 'ahead of' : 'behind'} you`;
+};
+// A birthday counts down by THEIR date when they have a time zone, so an overseas birthday shows on time
+const theirToday = (p, myISO) => { const t = p.timeZone ? theirTime(p.timeZone.tz) : null; return t ? addDays(t.iso, diffDays(todayISO(), myISO)) : myISO; };
+const bdayDays = (p, myISO) => p.birthday ? daysToBirthday(p.birthday, theirToday(p, myISO)) : null;
+
+/* ---------- follow-ups: person.followUp = { date: "YYYY-MM-DD", note } or null ---------- */
+const FOLLOW_SOON = 3; // a follow-up gets a 📌 and jumps the "Reach out next" list this many days ahead
+const followDays = (p, fromISO) => p.followUp && p.followUp.date ? diffDays(fromISO, p.followUp.date) : null; // negative = late
+const isFollowDue = d => d !== null && d !== undefined && d <= FOLLOW_SOON;
+const followText = d => d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d > 1 ? `In ${d} days` : d === -1 ? '1 day late' : `${-d} days late`;
+
+/* ---------- birthdays, stored as "MM-DD" (no year needed) ---------- */
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }));
+const daysInMonth = m => new Date(2000, m, 0).getDate(); // 2000 is a leap year, so February allows the 29th
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+function daysToBirthday(bday, fromISO) {
+  if (!bday) return null;
+  const [mm, dd] = bday.split('-').map(Number);
+  const from = parseISO(fromISO);
+  const on = y => new Date(y, mm - 1, mm === 2 && dd === 29 && !isLeap(y) ? 28 : dd); // Feb 29 birthdays fall on Feb 28 in other years
+  let next = on(from.getFullYear());
+  if (next < from) next = on(from.getFullYear() + 1);
+  return Math.round((next - from) / 86400000);
+}
+const fmtBday = b => { const [m, d] = b.split('-').map(Number); return new Date(2000, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+const bdayText = n => n === 0 ? 'Birthday today' : n === 1 ? 'Birthday tomorrow' : `Birthday in ${n} days`;
+
+/* ---------- search ---------- */
+const matches = (p, q) => p.name.toLowerCase().includes(q) || p.group.toLowerCase().includes(q);
+
+/* ---------- storage ---------- */
+const EMPTY = { me: {}, people: [], interactions: [] };
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && Array.isArray(d.people)) return { me: d.me || {}, people: d.people, interactions: d.interactions || [] };
+    }
+  } catch (e) { /* storage unavailable or corrupt: start fresh */ }
+  return EMPTY;
+}
+function saveData(d) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); return true; } catch (e) { return false; }
+}
+
+/* ---------- data updates: each takes the data and returns a new copy ---------- */
+const mapPerson = (d, id, fn) => ({ ...d, people: d.people.map(p => p.id === id ? fn(p) : p) });
+const ops = {
+  addPerson: (d, p) => ({ ...d, people: [...d.people, p] }),
+  updatePerson: (d, id, vals) => mapPerson(d, id, p => ({ ...p, ...vals })),
+  removePerson: (d, id) => ({ ...d, people: d.people.filter(p => p.id !== id), interactions: d.interactions.filter(i => i.personId !== id) }),
+  setMyPhoto: (d, photo) => ({ ...d, me: { ...d.me, photo } }),
+  addInteraction: (d, entry) => ({ ...d, interactions: [...d.interactions, entry] }),
+  updateInteraction: (d, id, vals) => ({ ...d, interactions: d.interactions.map(i => i.id === id ? { ...i, ...vals } : i) }),
+  deleteInteraction: (d, id) => ({ ...d, interactions: d.interactions.filter(i => i.id !== id) }),
+  addPoint: (d, id, text) => mapPerson(d, id, p => ({ ...p, points: [...(p.points || []), { id: uid(), text, done: false }] })),
+  togglePoint: (d, id, pid) => mapPerson(d, id, p => ({ ...p, points: (p.points || []).map(x => x.id === pid ? { ...x, done: !x.done } : x) })),
+  deletePoint: (d, id, pid) => mapPerson(d, id, p => ({ ...p, points: (p.points || []).filter(x => x.id !== pid) })),
+  clearFollowUp: (d, id) => mapPerson(d, id, p => ({ ...p, followUp: null })),
+  clearDonePoints: (d, id) => mapPerson(d, id, p => ({ ...p, points: (p.points || []).filter(x => !x.done) })),
+};
+
+/* ---------- message ideas: asks Claude through the page's "sample" capability ---------- */
+const IDEA_TONES = [
+  { key: 'casual', label: 'Casual', icon: '😄' },
+  { key: 'warm', label: 'Warm', icon: '💛' },
+  { key: 'followUp', label: 'Follow-up', icon: '🔁' },
+];
+const clip = (s, n) => String(s || '').trim().slice(0, n);
+function ideaPrompt(p, m, interactions, today = todayISO()) {
+  const first = firstName(p.name);
+  const last = interactions.filter(i => i.personId === p.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const open = (p.points || []).filter(x => !x.done).slice(0, 6).map(x => '- ' + clip(x.text, 120));
+  const facts = [
+    `Name: ${clip(p.name, 40)}`,
+    `Group: ${clip(p.group, 24)}`,
+    `How we met: ${clip(p.howMet, 160) || 'not given'}`,
+    `Days since we last talked: ${m.days} (goal: catch up ${freqLabel(p.freq)})`,
+    last ? `Last catch-up: ${typeOf(last.type).label.toLowerCase()}${last.note ? ` (note: ${clip(last.note, 140)})` : ''}` : 'Last catch-up: none logged',
+    `Notes: ${clip(p.notes, 400) || 'none'}`,
+    `Talking points for next time:\n${open.length ? open.join('\n') : '- none'}`,
+    p.followUp && p.followUp.date
+      ? `Follow-up they promised ${first}: ${clip(p.followUp.note, 80) || 'get back to them'} (due ${followText(followDays(p, today)).toLowerCase()})`
+      : 'Follow-up they promised: none',
+  ].join('\n');
+  return `You help someone stay in touch with people they care about. Write exactly 3 short opener text messages they could send to ${first}.
+
+About ${first}:
+${facts}
+
+Rules:
+- "casual": light and easygoing, a quick check-in.
+- "warm": heartfelt, says they miss or value ${first}.
+- "followUp": if there is a follow-up they promised, this message must mention it; otherwise pick up one specific thing from the notes, talking points or last catch-up.
+- Each message is 1 or 2 sentences, under 200 characters, written by the sender to ${first}.
+- Use only the facts above. Do not invent events, plans or details. If there is little to go on, keep it general.
+- Plain text only: no placeholders like [name], no hashtags, no quotation marks around the message, at most one emoji.
+- At most a light nod to the time apart, no long apologies.
+
+Reply with only this JSON object and nothing else:
+{"casual": "...", "warm": "...", "followUp": "..."}`;
+}
+// Accepts the reply from sample.json and returns 3 {tone, text} ideas, or throws like a failed call.
+function parseIdeas(v) {
+  const src = Array.isArray(v) ? { casual: v[0], warm: v[1], followUp: v[2] } : (v && typeof v === 'object' ? v : {});
+  const pick = (...keys) => {
+    for (const k of keys) if (typeof src[k] === 'string' && src[k].trim()) return src[k].trim().replace(/^["“']+|["”']+$/g, '').slice(0, 320);
+    return null;
+  };
+  const ideas = [
+    { tone: 'casual', text: pick('casual', 'Casual') },
+    { tone: 'warm', text: pick('warm', 'Warm') },
+    { tone: 'followUp', text: pick('followUp', 'follow_up', 'followup', 'follow-up', 'FollowUp', 'Follow-up') },
+  ];
+  if (ideas.some(i => !i.text)) throw { code: 'invalid_json', message: 'reply was missing a message' };
+  return ideas;
+}
+const IDEA_STOP = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
+function ideaError(code) {
+  if (IDEA_STOP.has(code)) return { text: "Claude isn't allowed for this page, so message ideas can't load. You can allow it from the artifact's permissions menu.", retry: false };
+  if (code === 'rate_limited') return { text: 'Too many requests right now. Wait a minute, then try again.', retry: true };
+  if (code === 'session_expired') return { text: 'Your Claude sign-in expired. Sign in again, then try again.', retry: true };
+  if (code === 'refused') return { text: "Claude couldn't write ideas from these notes. Try changing the notes, then try again.", retry: true };
+  return { text: "Couldn't get message ideas this time. Please try again.", retry: true };
+}
+let samplePromise = null;
+function getSample() { // resolves the ask-Claude function, or null when this copy of the page can't use it
+  if (!samplePromise) {
+    samplePromise = window.claude && typeof window.claude.use === 'function'
+      ? Promise.resolve(window.claude.use('sample')).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return samplePromise;
+}
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* fall back below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+
+/* ---------- animation setting ---------- */
+const MOTION_KEY = 'orbit:motion';
+const deviceWantsLessMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function loadMotion() {
+  try { const v = localStorage.getItem(MOTION_KEY); if (v === 'on' || v === 'off') return v; } catch (e) {}
+  return deviceWantsLessMotion() ? 'off' : 'on';
+}
+
+/* ---------- photos: crop to a square and shrink so storage stays small ---------- */
+function resizeImage(file, size = 192) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) return reject(new Error('Choose an image file, like a JPG or PNG.'));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('That file could not be read. Try a JPG or PNG.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That image format is not supported. Try a JPG or PNG.'));
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        const s = Math.min(img.width, img.height);
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        resolve(c.toDataURL('image/jpeg', .82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- sample data for first-time visitors ---------- */
+function sampleData() {
+  const t = todayISO();
+  const rows = [
+    ['Mom', 'Family', 7, 2, 'Ask how the garden is doing', [9, 16]],
+    ['Rahul Menon', 'Back home', 14, 12, 'Started a new job in Bengaluru', [30]],
+    ['Priya Shah', 'College', 30, 41, 'Undergrad roommate', [80]],
+    ['Leo Martinez', 'Work', 30, 9, 'Former manager, good for career advice', [45]],
+    ['Sofia Chen', 'Friends', 14, 26, '', [40, 55]],
+    ['Dev Patel', 'Networking', 90, 70, 'Met at the career fair', []],
+    ['Hannah Okafor', 'College', 14, 60, 'Moved to Seattle', []],
+    ['Marcus Lee', 'Networking', 30, 29, 'Recruiter at a fintech startup', []],
+    ['Grandpa', 'Family', 14, 15, 'Call on Sunday mornings', [29]],
+    ['Ana Torres', 'Friends', 7, 20, 'Gym buddy', [27]],
+  ];
+  const kinds = TYPES.map(x => x.key);
+  const md = iso => iso.slice(5);
+  const bdays = { 0: md(addDays(t, 3)), 1: md(addDays(t, 18)), 6: md(addDays(t, 45)) };
+  const met = { 1: 'Grew up on the same street', 2: 'Roommates freshman year', 3: 'My first internship', 5: 'Career fair last spring', 6: 'Lab partners in chem', 9: 'Spin class at the campus gym' };
+  const pts = { 1: ['Ask how the new job is going', 'Plan a call for when I visit home'], 2: ['Her thesis defense date'], 4: ['Concert tickets for next month', '*Return her book'] };
+  const people = [], interactions = [];
+  rows.forEach(([name, group, freq, ago, notes, older], i) => {
+    const id = uid() + i;
+    people.push({
+      id, name, group, freq, notes, photo: null, since: addDays(t, -150), angle: (i * 137.508) % 360, createdAt: t,
+      birthday: bdays[i] || '',
+      howMet: met[i] || '',
+      timeZone: i === 1 ? { city: 'Bengaluru', tz: 'Asia/Kolkata' } : i === 6 ? { city: 'Seattle', tz: 'America/Los_Angeles' } : null,
+      followUp: i === 7 ? { date: addDays(t, 2), note: 'Reply about the work trial' } : null,
+      points: (pts[i] || []).map(x => ({ id: uid(), text: x.replace(/^\*/, ''), done: x.startsWith('*') })),
+    });
+    [ago, ...older].forEach((d, j) => interactions.push({
+      id: uid() + i + '-' + j, personId: id, date: addDays(t, -d), type: kinds[(i + j) % kinds.length],
+      note: j === 0 && i % 3 === 0 ? 'Caught up on the week' : '',
+    }));
+  });
+  return { me: {}, people, interactions };
+}
+
+/* ================= components ================= */
+
+function Sky() {
+  const stars = useMemo(() => Array.from({ length: 150 }, () => ({
+    x: Math.random() * 100, y: Math.random() * 100,
+    s: Math.random() < .85 ? 1 : Math.random() < .7 ? 1.6 : 2.4,
+    o: .2 + Math.random() * .6, tw: Math.random() < .18, d: Math.random() * 6,
+  })), []);
+  return html`<div className="sky" aria-hidden="true">
+    ${stars.map((st, i) => html`<i key=${i} className=${st.tw ? 'star tw' : 'star'} style=${{ left: st.x + '%', top: st.y + '%', width: st.s, height: st.s, opacity: st.o, animationDelay: st.d + 's' }} />`)}
+  </div>`;
+}
+
+const Logo = () => html`<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+  <defs><radialGradient id="lg" cx="40%" cy="35%"><stop offset="0" stopColor="#FFEBC0"/><stop offset=".5" stopColor="#FFC56B"/><stop offset="1" stopColor="#FF8A5C"/></radialGradient></defs>
+  <ellipse cx="21" cy="21" rx="18" ry="8" fill="none" stroke="#8C9BFF" strokeOpacity=".65" strokeWidth="1.5" transform="rotate(-25 21 21)"/>
+  <circle cx="21" cy="21" r="7.5" fill="url(#lg)"/>
+  <circle cx="35.5" cy="14.2" r="3" fill="#5EF2C2"/>
+</svg>`;
+
+function Avatar({ p, size, status, onClick, label }) {
+  const style = { ...faceStyle(p.photo, p.name), width: size, height: size, fontSize: size * .36, '--c': status ? STATUS[status].color : 'transparent' };
+  return onClick
+    ? html`<button type="button" className="avatar" style=${style} onClick=${onClick} aria-label=${label}>${p.photo ? '' : initials(p.name)}</button>`
+    : html`<span className="avatar" style=${style}>${p.photo ? '' : initials(p.name)}</span>`;
+}
+
+const arcPath = r => {
+  const a1 = 205 * Math.PI / 180, a2 = 335 * Math.PI / 180;
+  return `M ${500 + r * Math.cos(a1)} ${500 + r * Math.sin(a1)} A ${r} ${r} 0 0 1 ${500 + r * Math.cos(a2)} ${500 + r * Math.sin(a2)}`;
+};
+
+function OrbitView({ items, selectedId, launch, onSelect, me, onMePhoto, paused, setPaused, motionOn = true, setMotion, empty, noMatch, onAdd, onSample, previewDate }) {
+  const wrapRef = useRef(null);
+  const meRef = useRef(null);
+  const [S, setS] = useState(() => Math.round(Math.min(760, Math.max(260, window.innerWidth - 32))));
+
+  // Fit the orbit to the available width
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(es => setS(Math.round(Math.max(260, Math.min(es[0].contentRect.width, 760)))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Animation loop. Each planet circles the sun (inner rings move faster). When its ring changes it
+  // eases to the new distance; moving closer leaves a glowing trail and ends with a small burst.
+  const sRef = useRef(S); sRef.current = S;
+  const itemsRef = useRef(items); itemsRef.current = items;
+  const pausedRef = useRef(paused); pausedRef.current = paused;
+  const hoverRef = useRef(null); // id of the planet under the pointer
+  const pRef = useRef(40);
+  const anim = useRef({});
+  const els = useRef({});
+  const trailRef = useRef(null);
+
+  // A logged catch-up always gets the full (slow) animation, even when the planet barely moves.
+  // Flagged during render, so the first frame of the move already knows it should glide slowly.
+  const launchSeen = useRef(null);
+  if (launch && launch.k !== launchSeen.current) {
+    launchSeen.current = launch.k;
+    if (anim.current[launch.id]) anim.current[launch.id].force = true;
+  }
+  const reduceRef = useRef(!motionOn); reduceRef.current = !motionOn;
+
+  useEffect(() => {
+    let reduce = reduceRef.current;
+    let raf, last = performance.now(), dirty = false;
+
+    const arrive = id => {
+      const el = els.current[id];
+      if (!el || !el.animate) return;
+      const face = el.querySelector('.face'), burst = el.querySelector('.burst');
+      if (face) face.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.32)' }, { transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
+      if (burst) burst.animate([{ transform: 'scale(.8)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 950, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    };
+
+    const tick = t => {
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      reduce = reduceRef.current; // the Animations switch can change at any time
+      const size = sRef.current;
+      const list = itemsRef.current;
+      const hovering = hoverRef.current !== null && list.some(x => x.p.id === hoverRef.current && !x.dim);
+      let trails = false;
+
+      list.forEach((it, idx) => {
+        const id = it.p.id;
+        let s = anim.current[id];
+        if (!s) {
+          // new planets rise out of the sun, one after another
+          s = anim.current[id] = { a: it.p.angle, r: reduce ? it.r : .07, from: .07, to: it.r, t: reduce ? 1 : -Math.min(idx, 20) * .06, dur: reduce ? 0 : 1.4, inward: false, trail: [] };
+        } else if (Math.abs(it.r - s.to) > .002) {
+          s.from = s.r; s.to = it.r; s.t = 0;
+          s.dur = reduce ? 0 : 1.1 + Math.min(.8, Math.abs(it.r - s.r) * 3);
+          s.inward = !reduce && it.r < s.r - .02;
+        }
+        if (s.force) {
+          s.force = false;
+          if (reduce) arrive(id);
+          else {
+            // restart from where the planet is now: a slow glide if it has somewhere to go, a short nudge if not
+            s.inward = true; s.from = s.r; s.t = 0;
+            s.dur = Math.abs(s.to - s.r) > .01 ? LOG_GLIDE : .8;
+          }
+        }
+        if (!pausedRef.current && !hovering && !reduce) s.a = (s.a + (.9 / s.r) * dt) % 360;
+        if (s.t < s.dur) {
+          s.t += dt;
+          const k = Math.max(0, Math.min(1, s.t / s.dur));
+          s.r = s.from + (s.to - s.from) * ease(k);
+          if (k >= 1 && s.inward) { s.inward = false; arrive(id); }
+        } else s.r = s.to;
+
+        const rad = s.a * Math.PI / 180;
+        const x = Math.cos(rad) * s.r * size, y = Math.sin(rad) * s.r * size;
+        if (s.inward && !it.dim) s.trail.push({ x, y, life: 1 });
+        if (s.trail.length) {
+          for (const pt of s.trail) pt.life -= dt * 1.4;
+          s.trail = s.trail.filter(pt => pt.life > 0).slice(-48);
+          s.color = STATUS[it.m.status].color;
+          trails = true;
+        }
+        const el = els.current[id];
+        if (el) el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      });
+
+      // Draw the glowing trails
+      const canvas = trailRef.current;
+      const g = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      if (g && (trails || dirty)) {
+        const dpr = window.devicePixelRatio || 1, W = Math.round(size * dpr);
+        if (canvas.width !== W) { canvas.width = W; canvas.height = W; }
+        g.setTransform(dpr, 0, 0, dpr, W / 2, W / 2);
+        g.clearRect(-size / 2, -size / 2, size, size);
+        g.globalCompositeOperation = 'lighter';
+        g.lineCap = 'round';
+        const width = pRef.current * .5;
+        for (const it of list) {
+          const s = anim.current[it.p.id];
+          if (!s || s.trail.length < 2) continue;
+          g.strokeStyle = s.color; g.shadowColor = s.color; g.shadowBlur = 12;
+          const n = s.trail.length;
+          for (let i = 1; i < n; i++) {
+            const a = s.trail[i - 1], b = s.trail[i], f = i / n;
+            g.globalAlpha = Math.max(0, b.life * f * .75);
+            g.lineWidth = Math.max(1, width * f * b.life);
+            g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          }
+        }
+        g.globalAlpha = 1;
+        dirty = trails;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const P = Math.round(Math.max(30, Math.min(56, S * .072)));
+  pRef.current = P;
+  const C = Math.round(Math.max(58, S * .16));
+  const k = 1000 / S;
+
+  const pickMe = async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) onMePhoto(f);
+  };
+
+  return html`<div className="stage" ref=${wrapRef}>
+    ${!empty && html`<div className="stage-btn">
+      <button className="btn small ghost" aria-pressed=${motionOn} onClick=${() => setMotion(motionOn ? 'off' : 'on')}>${motionOn ? 'Animations on' : 'Animations off'}</button>
+      ${motionOn && html`<button className="btn small ghost" onClick=${() => setPaused(!paused)}>${paused ? 'Resume orbit' : 'Pause orbit'}</button>`}
+    </div>`}
+    ${previewDate && html`<div className="preview-tag">Showing ${fmtDate(previewDate)}</div>`}
+    ${noMatch && html`<div className="no-match">No one matches your search or group.</div>`}
+    <div className="orbit" style=${{ width: S, height: S }}>
+      <canvas ref=${trailRef} className="trails" aria-hidden="true" />
+      <svg className="rings" viewBox="0 0 1000 1000" aria-hidden="true">
+        <defs>${ORDER.map((s, i) => html`<path key=${s} id=${'arc-' + s} d=${arcPath((RING_EDGES[i] + RING_EDGES[i + 1]) / 2 * 1000)} fill="none" />`)}</defs>
+        ${ORDER.map((s, i) => {
+          const r0 = RING_EDGES[i] * 1000, r1 = RING_EDGES[i + 1] * 1000;
+          return html`<g key=${s}>
+            <circle cx="500" cy="500" r=${(r0 + r1) / 2} fill="none" stroke=${STATUS[s].color} strokeOpacity=".055" strokeWidth=${r1 - r0} />
+            <circle cx="500" cy="500" r=${r1} fill="none" stroke=${STATUS[s].color} strokeOpacity=".3" strokeWidth=${1.2 * k} strokeDasharray=${`${2 * k} ${7 * k}`} />
+            <text fill=${STATUS[s].color} fontSize=${11.5 * k} fontWeight="600" letterSpacing=${.3 * k} opacity=".75" textAnchor="middle" fontFamily="Figtree, system-ui, sans-serif">
+              <textPath href=${'#arc-' + s} startOffset="50%">${STATUS[s].label}</textPath>
+            </text>
+          </g>`;
+        })}
+      </svg>
+
+      <button className="sun" style=${{ width: C, height: C, fontSize: C * .22 }} onClick=${() => meRef.current.click()}
+        aria-label=${me.photo ? 'Change your photo' : 'Add your photo'} title=${me.photo ? 'Change your photo' : 'Add your photo'}>
+        ${me.photo ? html`<img src=${me.photo} alt="" />` : 'You'}
+      </button>
+      ${me.photo && html`<span className="sun-tag" style=${{ marginTop: C / 2 + 6 }}>You</span>`}
+      <input ref=${meRef} type="file" accept="image/*" hidden onChange=${pickMe} />
+
+      ${items.map(({ p, m, dim, bd, fu }) => {
+        const soon = bd !== null && bd <= BDAY_SOON;
+        const pinned = isFollowDue(fu);
+        const cls = ['planet', 's-' + m.status, p.id === selectedId ? 'sel' : '', dim ? 'dim' : '', soon ? 'bday' : ''].join(' ');
+        return html`<button key=${p.id} className=${cls}
+          ref=${el => { if (el) els.current[p.id] = el; else delete els.current[p.id]; }}
+          style=${{ width: P, height: P, '--c': STATUS[m.status].color }}
+          tabIndex=${dim ? -1 : 0}
+          onClick=${() => onSelect(p.id)}
+          onPointerEnter=${() => { hoverRef.current = p.id; }}
+          onPointerLeave=${() => { if (hoverRef.current === p.id) hoverRef.current = null; }}
+          aria-label=${`${p.name}, ${STATUS[m.status].label.toLowerCase()}, ${sinceText(m).toLowerCase()}${soon ? ', ' + bdayText(bd).toLowerCase() : ''}${pinned ? ', follow-up ' + followText(fu).toLowerCase() : ''}`}>
+          <span className="face" style=${{ ...faceStyle(p.photo, p.name), fontSize: P * .36 }}>${p.photo ? '' : initials(p.name)}</span>
+          <span className="burst" aria-hidden="true" />
+          <span className="tag">${firstName(p.name)}</span>
+          ${soon && html`<span className="cake" style=${{ fontSize: Math.max(13, P * .34) }} aria-hidden="true">🎂</span>`}
+          ${pinned && html`<span className="pin" style=${{ fontSize: Math.max(13, P * .34) }} aria-hidden="true">📌</span>`}
+        </button>`;
+      })}
+
+      ${empty && html`<div className="empty">
+        <h2>Your orbit is empty</h2>
+        <p>Add the people you want to stay close to. Each one becomes a planet that drifts outward when you lose touch.</p>
+        <div className="row-btns">
+          <button className="btn primary" onClick=${onAdd}>Add your first person</button>
+          <button className="btn" onClick=${onSample}>Try sample people</button>
+        </div>
+      </div>`}
+    </div>
+  </div>`;
+}
+
+function ListView({ items, onSelect }) {
+  const vis = items.filter(x => !x.dim);
+  if (!vis.length) return html`<p className="muted">No one matches your search or group.</p>`;
+  return html`<div className="list">
+    ${['drift', 'over', 'soon', 'ok'].map(s => {
+      const rows = vis.filter(x => x.m.status === s).sort((a, b) => b.m.ratio - a.m.ratio);
+      if (!rows.length) return null;
+      return html`<section key=${s} style=${{ '--c': STATUS[s].color }}>
+        <h3><span className="dot" />${STATUS[s].label}<span className="count">${rows.length}</span></h3>
+        ${rows.map(({ p, m, bd, fu }) => html`<button key=${p.id} className="row" onClick=${() => onSelect(p.id)}>
+          <${Avatar} p=${p} size=${44} status=${s} />
+          <div>
+            <div className="name">${p.name}${bd !== null && bd <= BDAY_SOON ? ' 🎂' : ''}${isFollowDue(fu) ? ' 📌' : ''}</div>
+            <div className="meta">${p.group}, ${sinceText(m).toLowerCase()}</div>
+            <div className="bar"><i style=${{ width: Math.min(100, m.ratio * 50) + '%' }} /></div>
+          </div>
+          <div className="right">${shortDue(m)}</div>
+        </button>`)}
+      </section>`;
+    })}
+  </div>`;
+}
+
+function Legend({ items }) {
+  const vis = items.filter(x => !x.dim);
+  return html`<div className="card">
+    <h2>Your rings</h2>
+    ${ORDER.map(s => html`<div key=${s} className="legend-row" style=${{ '--c': STATUS[s].color }}>
+      <span className="dot" />
+      <div><strong>${STATUS[s].label}</strong><small>${STATUS[s].desc}</small></div>
+      <b>${vis.filter(x => x.m.status === s).length}</b>
+    </div>`)}
+  </div>`;
+}
+
+function NextUp({ items, onSelect }) {
+  const vis = items.filter(x => !x.dim);
+  const due = vis.filter(x => isFollowDue(x.fu)).sort((a, b) => a.fu - b.fu); // most late first
+  const rest = vis.filter(x => !isFollowDue(x.fu) && x.m.ratio >= .75).sort((a, b) => b.m.ratio - a.m.ratio);
+  const list = [...due, ...rest].slice(0, Math.max(4, due.length));
+  return html`<div className="card">
+    <h2>Reach out next</h2>
+    ${list.length
+      ? list.map(({ p, m, fu }) => {
+          const f = isFollowDue(fu);
+          const color = f ? (fu < 0 ? 'var(--over)' : 'var(--soon)') : STATUS[m.status].color;
+          return html`<button key=${p.id} className="mini" style=${{ '--c': color }} onClick=${() => onSelect(p.id)}>
+            <${Avatar} p=${p} size=${34} status=${m.status} />
+            <div><div className="nm">${p.name}</div><div className="sub">${f ? `📌 ${p.followUp.note || 'Follow up'}` : p.group}</div></div>
+            <span className="due">${f ? followText(fu) : shortDue(m)}</span>
+          </button>`;
+        })
+      : html`<p className="muted" style=${{ margin: 0, fontSize: 14 }}>Everyone is on track.</p>`}
+  </div>`;
+}
+
+function Forecast({ items, now, onSelect }) {
+  const list = items.filter(x => !x.dim && RANK[x.m.status] > RANK[x.m0.status]).sort((a, b) => b.m.ratio - a.m.ratio);
+  return html`<div className="card">
+    <h2>Moving out by ${fmtDate(now)}</h2>
+    ${list.length
+      ? list.map(({ p, m, m0 }) => html`<button key=${p.id} className="mini" style=${{ '--c': STATUS[m.status].color }} onClick=${() => onSelect(p.id)}>
+          <${Avatar} p=${p} size=${34} status=${m.status} />
+          <div><div className="nm">${p.name}</div>
+            <div className="sub"><span style=${{ color: STATUS[m0.status].color }}>${STATUS[m0.status].label}</span> to <span style=${{ color: STATUS[m.status].color }}>${STATUS[m.status].label}</span></div>
+          </div>
+          <span />
+        </button>`)
+      : html`<p className="muted" style=${{ margin: 0, fontSize: 14 }}>No one moves to a farther ring by then.</p>`}
+    ${list.length > 0 && html`<p className="hint">Reach out now to keep them close.</p>`}
+  </div>`;
+}
+
+function BirthdaysCard({ items, onSelect }) {
+  const list = items.filter(x => !x.dim && x.bd !== null && x.bd <= 30).sort((a, b) => a.bd - b.bd).slice(0, 5);
+  if (!list.length) return null;
+  return html`<div className="card">
+    <h2>Birthdays coming up</h2>
+    ${list.map(({ p, m, bd }) => html`<button key=${p.id} className="mini" style=${{ '--c': bd <= BDAY_SOON ? 'var(--bday)' : 'var(--muted)' }} onClick=${() => onSelect(p.id)}>
+      <${Avatar} p=${p} size=${34} status=${m.status} />
+      <div><div className="nm">${p.name}</div><div className="sub">${fmtBday(p.birthday)}</div></div>
+      <span className="due">${bd === 0 ? 'Today' : bd === 1 ? 'Tomorrow' : `In ${bd} days`}</span>
+    </button>`)}
+  </div>`;
+}
+
+function SearchBox({ items, query, setQuery, onPick, inputRef }) {
+  const [focus, setFocus] = useState(false);
+  const [hi, setHi] = useState(0);
+  const q = query.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (!q) return [];
+    const rank = x => x.p.name.toLowerCase().startsWith(q) ? 0 : 1;
+    return items.filter(x => matches(x.p, q)).sort((a, b) => rank(a) - rank(b) || a.p.name.localeCompare(b.p.name)).slice(0, 6);
+  }, [items, q]);
+  useEffect(() => { setHi(0); }, [q]);
+  const open = focus && q !== '';
+  const pick = x => { onPick(x.p.id); setFocus(false); if (inputRef.current) inputRef.current.blur(); };
+  const onKey = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(results.length - 1, h + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(0, h - 1)); }
+    else if (e.key === 'Enter') { if (results[hi]) pick(results[hi]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); setQuery(''); if (inputRef.current) inputRef.current.blur(); }
+  };
+  return html`<div className="search">
+    <svg className="search-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M20 20l-3.6-3.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+    <input ref=${inputRef} type="search" value=${query} placeholder="Search people" aria-label="Search people"
+      role="combobox" aria-expanded=${open} aria-controls="search-results" aria-autocomplete="list"
+      onChange=${e => { setQuery(e.target.value); setFocus(true); }}
+      onFocus=${() => setFocus(true)} onBlur=${() => setTimeout(() => setFocus(false), 150)} onKeyDown=${onKey} />
+    ${open && html`<ul className="results" id="search-results" role="listbox">
+      ${results.length
+        ? results.map((x, i) => html`<li key=${x.p.id} role="option" aria-selected=${i === hi}>
+            <button type="button" className=${i === hi ? 'mini hi' : 'mini'} style=${{ '--c': STATUS[x.m.status].color }}
+              onMouseDown=${e => e.preventDefault()} onMouseEnter=${() => setHi(i)} onClick=${() => pick(x)}>
+              <${Avatar} p=${x.p} size=${34} status=${x.m.status} />
+              <div><div className="nm">${x.p.name}</div><div className="sub">${x.p.group}</div></div>
+              <span className="due">${STATUS[x.m.status].label}</span>
+            </button>
+          </li>`)
+        : html`<li className="none">No one matches “${query.trim()}”.</li>`}
+    </ul>`}
+  </div>`;
+}
+
+function HistoryItem({ i, today, onUpdate, onDelete }) {
+  const [editing, setEditing] = useState(false);
+  const [type, setType] = useState(i.type);
+  const [date, setDate] = useState(i.date);
+  const [note, setNote] = useState(i.note);
+  const t = typeOf(i.type);
+  const start = () => { setType(i.type); setDate(i.date); setNote(i.note); setEditing(true); };
+  const save = () => {
+    const d = !date ? i.date : date > today ? today : date; // no empty or future dates
+    onUpdate(i.id, { type, date: d, note: note.trim() });
+    setEditing(false);
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); setEditing(false); }
+    else if (e.key === 'Enter' && e.target.tagName === 'INPUT') save();
+  };
+
+  if (editing) return html`<li className="editing" onKeyDown=${onKey}>
+    <div className="types compact" role="group" aria-label="Type of catch-up">
+      ${TYPES.map(x => html`<button key=${x.key} type="button" className="type" aria-pressed=${type === x.key} onClick=${() => setType(x.key)}><span aria-hidden="true">${x.icon}</span>${x.label}</button>`)}
+    </div>
+    <div className="edit-row">
+      <input type="date" value=${date} max=${today} onChange=${e => setDate(e.target.value)} aria-label="Date" />
+      <input type="text" value=${note} maxLength="140" onChange=${e => setNote(e.target.value)} placeholder="Note (optional)" aria-label="Note" />
+    </div>
+    <div className="edit-actions">
+      <button type="button" className="btn small ghost" onClick=${() => setEditing(false)}>Cancel</button>
+      <button type="button" className="btn small primary" onClick=${save}>Save</button>
+    </div>
+  </li>`;
+
+  return html`<li>
+    <span className="ic" aria-hidden="true">${t.icon}</span>
+    <div><strong>${t.label}</strong> <span className="muted" style=${{ fontSize: 13.5 }}>${relDay(i.date, today)}</span>${i.note && html`<p>${i.note}</p>`}</div>
+    <div className="hist-btns">
+      <button className="del edit" aria-label=${`Edit ${t.label.toLowerCase()} from ${fmtDate(i.date)}`} title="Edit" onClick=${start}>✎</button>
+      <button className="del" aria-label=${`Delete ${t.label.toLowerCase()} from ${fmtDate(i.date)}`} title="Delete" onClick=${() => onDelete(i.id)}>×</button>
+    </div>
+  </li>`;
+}
+
+function TheirTime({ zone }) {
+  const [, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick(x => x + 1), 20000); return () => clearInterval(t); }, []); // keep the clock fresh
+  const tt = theirTime(zone.tz);
+  if (!tt) return null;
+  const day = tt.dayDiff === 1 ? ' tomorrow' : tt.dayDiff === -1 ? ' yesterday' : '';
+  return html`<div className=${tt.warn ? 'tz-box warn' : 'tz-box'}>
+    <div>
+      <div className="when">🕐 Their time: ${tt.text}${day}</div>
+      <p className="what">${zone.city}, ${gapText(tt.diffMin)}</p>
+    </div>
+    ${tt.warn && html`<span className="tz-warn">${tt.hour < 6 || tt.hour >= 22 ? '🌙' : '🌅'} ${tt.warn}</span>`}
+  </div>`;
+}
+
+function MessageIdeas({ p, m, interactions }) {
+  const [avail, setAvail] = useState('checking');        // 'checking' | 'yes' | 'no'
+  const [state, setState] = useState({ status: 'idle' }); // idle | loading | done | error
+  const [copied, setCopied] = useState(null);             // index of the copied idea, or 'fail'
+  const sampleRef = useRef(null);
+  const ctlRef = useRef(null);
+  useEffect(() => {
+    let live = true;
+    getSample().then(fn => { if (!live) return; sampleRef.current = fn; setAvail(fn ? 'yes' : 'no'); });
+    return () => { live = false; if (ctlRef.current) ctlRef.current.abort(); };
+  }, []);
+  // a different person: stop any request and start fresh
+  useEffect(() => { if (ctlRef.current) ctlRef.current.abort(); setState({ status: 'idle' }); setCopied(null); }, [p.id]);
+
+  const ask = async () => {
+    const sample = sampleRef.current || await getSample();
+    if (!sample) { setAvail('no'); return; }
+    if (ctlRef.current) ctlRef.current.abort();
+    const ctl = new AbortController(); ctlRef.current = ctl;
+    setState({ status: 'loading' }); setCopied(null);
+    try {
+      const reply = await sample.json(ideaPrompt(p, m, interactions, todayISO()), { modelTier: 'quick', cache: false, signal: ctl.signal });
+      if (ctl.signal.aborted) return;
+      setState({ status: 'done', ideas: parseIdeas(reply) });
+    } catch (e) {
+      if (ctl.signal.aborted || (e && e.code === 'cancelled')) return;
+      setState({ status: 'error', ...ideaError(e && e.code) });
+    }
+  };
+  const copy = async (i, text) => {
+    const mark = (await copyText(text)) ? i : 'fail';
+    setCopied(mark);
+    setTimeout(() => setCopied(c => (c === mark ? null : c)), 1800);
+  };
+
+  let body;
+  if (avail === 'no') {
+    body = html`<p className="muted" style=${{ margin: 0, fontSize: 14 }}>Message ideas use Claude, so they work when Orbit is opened from its claude.ai link.</p>`;
+  } else if (state.status === 'idle') {
+    body = html`<div>
+      <button className="btn ideas-btn" onClick=${ask}>✨ Message ideas</button>
+      <p className="hint">Claude writes 3 openers from your notes, talking points and last catch-up.</p>
+    </div>`;
+  } else if (state.status === 'loading') {
+    body = html`<div>
+      <div className="ideas-loading" role="status"><span className="spinner" aria-hidden="true" />Writing 3 ideas for ${firstName(p.name)}…</div>
+      ${IDEA_TONES.map(t => html`<div key=${t.key} className="idea skel" aria-hidden="true" />`)}
+    </div>`;
+  } else if (state.status === 'error') {
+    body = html`<div>
+      <p className="err" role="alert" style=${{ marginTop: 0 }}>${state.text}</p>
+      ${state.retry && html`<button className="btn small ideas-again" onClick=${ask}>↻ Try again</button>`}
+    </div>`;
+  } else {
+    body = html`<div>
+      <ul className="idea-list">${state.ideas.map((idea, i) => {
+        const t = IDEA_TONES[i];
+        return html`<li key=${t.key} className="idea">
+          <div className="idea-top">
+            <span className="idea-tone">${t.icon} ${t.label}</span>
+            <button className="btn small" onClick=${() => copy(i, idea.text)} aria-label=${`Copy the ${t.label.toLowerCase()} message`}>${copied === i ? 'Copied!' : 'Copy'}</button>
+          </div>
+          <p>${idea.text}</p>
+        </li>`;
+      })}</ul>
+      ${copied === 'fail' && html`<p className="err">Couldn't copy automatically. Select the text and copy it.</p>`}
+      <button className="btn small ideas-again" onClick=${ask}>↻ Try again</button>
+    </div>`;
+  }
+  return html`<div className="section ideas"><h3>Message ideas</h3>${body}</div>`;
+}
+
+function Drawer({ p, m, bd, fu = null, onFollowDone, collapsed, onExpand, interactions, today, onClose, onLog, onUpdate, onDelete, onEdit, onRemove, onAddPoint, onTogglePoint, onDeletePoint, onClearDone }) {
+  const [note, setNote] = useState('');
+  const [date, setDate] = useState(today);
+  const [earlier, setEarlier] = useState(false);
+  const [point, setPoint] = useState('');
+  useEffect(() => { setNote(''); setDate(today); setEarlier(false); setPoint(''); }, [p.id]);
+
+  const history = useMemo(() => interactions.filter(i => i.personId === p.id).sort((a, b) => b.date.localeCompare(a.date)), [interactions, p.id]);
+  const points = useMemo(() => { const ps = p.points || []; return [...ps.filter(x => !x.done), ...ps.filter(x => x.done)]; }, [p.points]);
+  const doneCount = points.filter(x => x.done).length;
+  const log = type => { onLog(p.id, type, earlier ? date : today, note); setNote(''); setEarlier(false); setDate(today); };
+  const addPoint = () => { const t = point.trim(); if (!t) return; onAddPoint(p.id, t); setPoint(''); };
+
+  return html`<${React.Fragment}>
+    <div className=${collapsed ? 'backdrop min' : 'backdrop'} onClick=${onClose} />
+    <aside className=${collapsed ? 'drawer min' : 'drawer'} role="dialog" aria-label=${p.name} style=${{ '--c': STATUS[m.status].color }}>
+      <div className="peek">
+        <button className="peek-main" onClick=${onExpand} aria-label=${`Open ${p.name}`}>
+          <${Avatar} p=${p} size=${40} status=${m.status} />
+          <span><strong>${p.name}</strong><small><span style=${{ color: STATUS[m.status].color }}>${STATUS[m.status].label}</span>. Tap to open.</small></span>
+        </button>
+        <button className="peek-x" onClick=${onClose} aria-label="Close">×</button>
+      </div>
+      <button className="close" onClick=${onClose} aria-label="Close">×</button>
+      <div className="drawer-scroll">
+        <div className="hero">
+          <${Avatar} p=${p} size=${72} status=${m.status} />
+          <div>
+            <h2 className="who">${p.name}</h2>
+            <span className="pill">${p.group}</span><span className="pill">Catch up ${freqLabel(p.freq)}</span>
+            ${p.birthday && html`<span className="pill">🎂 ${fmtBday(p.birthday)}</span>`}
+          </div>
+        </div>
+
+        ${p.timeZone && html`<${TheirTime} zone=${p.timeZone} />`}
+
+        <div className="status-box">
+          <div className="st"><span className="dot" />${STATUS[m.status].label}</div>
+          <p>${sinceText(m)}. ${dueText(m)}.</p>
+          <div className="bar"><i style=${{ width: Math.min(100, m.ratio * 50) + '%' }} /></div>
+        </div>
+        ${p.followUp && p.followUp.date && html`<div className=${'follow-box' + (fu < 0 ? ' late' : isFollowDue(fu) ? ' due' : '')}>
+          <div>
+            <div className="when">📌 Follow up by ${fmtDate(p.followUp.date)} (${followText(fu)})</div>
+            ${p.followUp.note && html`<p className="what">${p.followUp.note}</p>`}
+          </div>
+          <button className="btn small" onClick=${() => onFollowDone(p.id)}>Mark done</button>
+        </div>`}
+        ${bd !== null && bd <= BDAY_SOON && html`<div className="bday-note">🎂 ${bdayText(bd)}${p.timeZone && theirToday(p, today) !== today ? ' (their date)' : ''}. A good reason to reach out.</div>`}
+
+        <${MessageIdeas} p=${p} m=${m} interactions=${interactions} />
+
+        <div className="log">
+          <h3>Log a catch-up</h3>
+          <input value=${note} onChange=${e => setNote(e.target.value)} placeholder="What did you talk about? (optional)" maxLength="140" aria-label="Note" />
+          <div className="types">
+            ${TYPES.map(t => html`<button key=${t.key} className="type" onClick=${() => log(t.key)}><span aria-hidden="true">${t.icon}</span>${t.label}</button>`)}
+          </div>
+          ${earlier
+            ? html`<label className="inline">On <input type="date" value=${date} max=${today} onChange=${e => setDate(e.target.value || today)} /></label>`
+            : html`<button className="link" style=${{ marginTop: 8 }} onClick=${() => setEarlier(true)}>It was on an earlier day</button>`}
+        </div>
+
+        <div className="section">
+          <h3>Talking points</h3>
+          <div className="point-add">
+            <input value=${point} maxLength="120" onChange=${e => setPoint(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') addPoint(); }}
+              placeholder="Something to bring up next time" aria-label="New talking point" />
+            <button className="btn small" onClick=${addPoint} disabled=${!point.trim()}>Add</button>
+          </div>
+          ${points.length
+            ? html`<ul className="points">${points.map(x => html`<li key=${x.id} className=${x.done ? 'done' : ''}>
+                <label><input type="checkbox" checked=${x.done} onChange=${() => onTogglePoint(p.id, x.id)} /><span>${x.text}</span></label>
+                <button className="del" aria-label=${`Delete talking point: ${x.text}`} onClick=${() => onDeletePoint(p.id, x.id)}>×</button>
+              </li>`)}</ul>`
+            : html`<p className="muted" style=${{ margin: '10px 0 0', fontSize: 14 }}>Add topics here so you remember them on your next call.</p>`}
+          ${doneCount > 0 && html`<button className="link" onClick=${() => onClearDone(p.id)}>Clear ${doneCount} checked</button>`}
+        </div>
+
+        ${(p.howMet || p.notes) && html`<div className="section"><h3>Notes</h3>
+          ${p.howMet && html`<p className="met">🤝 How you met: ${p.howMet}</p>`}
+          ${p.notes && html`<p className="notes">${p.notes}</p>`}
+        </div>`}
+
+        <div className="section">
+          <h3>History</h3>
+          ${history.length === 0
+            ? html`<p className="muted" style=${{ margin: 0, fontSize: 14 }}>No catch-ups logged yet. Tap a button above after you talk.</p>`
+            : html`<ul className="history">${history.map(i => html`<${HistoryItem} key=${i.id} i=${i} today=${today} onUpdate=${onUpdate} onDelete=${onDelete} />`)}</ul>`}
+        </div>
+      </div>
+      <div className="drawer-foot">
+        <button className="btn" onClick=${onEdit}>Edit</button>
+        <button className="btn danger" onClick=${onRemove}>Remove</button>
+      </div>
+    </aside>
+  <//>`;
+}
+
+function PersonForm({ mode, person, groups, today, onSave, onCancel, onRemove }) {
+  const allGroups = useMemo(() => [...new Set([...DEFAULT_GROUPS, ...groups, ...(person ? [person.group] : [])])], [groups, person]);
+  const startFreq = person ? person.freq : 14;
+  const startBday = person && person.birthday ? person.birthday.split('-').map(Number) : [0, 0];
+  const [name, setName] = useState(person ? person.name : '');
+  const [group, setGroup] = useState(person ? person.group : 'Friends');
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [newGroup, setNewGroup] = useState('');
+  const [freq, setFreq] = useState(startFreq);
+  const [custom, setCustom] = useState(!FREQS.some(f => f.d === startFreq));
+  const [bMonth, setBMonth] = useState(startBday[0]);
+  const [bDay, setBDay] = useState(startBday[1]);
+  const [since, setSince] = useState(today);
+  const [notes, setNotes] = useState(person ? person.notes : '');
+  const [howMet, setHowMet] = useState(person ? person.howMet || '' : '');
+  const [city, setCity] = useState(person && person.timeZone ? person.timeZone.city || '' : '');
+  const [followDate, setFollowDate] = useState(person && person.followUp ? person.followUp.date || '' : '');
+  const [followNote, setFollowNote] = useState(person && person.followUp ? person.followUp.note || '' : '');
+  const [photo, setPhoto] = useState(person ? person.photo : null);
+  const [err, setErr] = useState('');
+  const fileRef = useRef(null);
+  const nameRef = useRef(null);
+  useEffect(() => { nameRef.current && nameRef.current.focus(); }, []);
+
+  const pick = async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try { setPhoto(await resizeImage(f)); setErr(''); } catch (x) { setErr(x.message); }
+  };
+  const changeMonth = mo => {
+    setBMonth(mo); setErr('');
+    if (!mo) setBDay(0);
+    else if (bDay > daysInMonth(mo)) setBDay(daysInMonth(mo));
+  };
+  const submit = () => {
+    const n = name.trim();
+    if (!n) { setErr('Add a name to save this person.'); nameRef.current.focus(); return; }
+    const fq = Math.round(Number(freq));
+    if (!fq || fq < 1 || fq > 365) { setErr('Catch-up frequency must be between 1 and 365 days.'); return; }
+    if (bMonth && !bDay) { setErr('Pick a day for the birthday, or set the month to "No birthday".'); return; }
+    if (followNote.trim() && !followDate) { setErr('Pick a date for the follow-up, or clear its note.'); return; }
+    const followUp = followDate ? { date: followDate, note: followNote.trim() } : null;
+    const g = addingGroup ? (newGroup.trim() || 'Friends') : group;
+    const birthday = bMonth && bDay ? `${pad(bMonth)}-${pad(bDay)}` : '';
+    const known = CITIES.find(c => c.city === city);
+    const timeZone = known ? { city: known.city, tz: known.tz } : (person && person.timeZone && person.timeZone.city === city ? person.timeZone : null);
+    onSave({ name: n, group: g, freq: fq, notes: notes.trim(), howMet: howMet.trim(), photo, birthday, followUp, timeZone, ...(mode === 'add' ? { since: since || today } : {}) });
+  };
+  const preview = { name: name || '?', photo };
+
+  return html`<div className="modal-bg" onMouseDown=${e => { if (e.target === e.currentTarget) onCancel(); }}>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pf-title">
+      <h2 id="pf-title" className="modal-title">${mode === 'add' ? 'Add someone to your orbit' : `Edit ${person.name}`}</h2>
+
+      <div className="photo-pick">
+        <${Avatar} p=${preview} size=${76} status=${photo ? 'ok' : null} onClick=${() => fileRef.current.click()} label="Choose a photo" />
+        <div>
+          <button type="button" className="btn small" onClick=${() => fileRef.current.click()}>${photo ? 'Change photo' : 'Add photo'}</button>
+          ${photo && html`<button type="button" className="link" style=${{ marginLeft: 12 }} onClick=${() => setPhoto(null)}>Remove</button>`}
+          <p className="hint">Their photo becomes their planet.</p>
+        </div>
+        <input ref=${fileRef} type="file" accept="image/*" hidden onChange=${pick} />
+      </div>
+
+      <div className="field">
+        <label className="label" htmlFor="pf-name">Name</label>
+        <input id="pf-name" ref=${nameRef} value=${name} maxLength="40" onChange=${e => { setName(e.target.value); setErr(''); }}
+          onKeyDown=${e => { if (e.key === 'Enter') submit(); }} placeholder="Who do you want to stay close to?" />
+      </div>
+
+      <div className="field">
+        <span className="label">Group</span>
+        <div className="chips" role="group" aria-label="Group">
+          ${allGroups.map(g => html`<button type="button" key=${g} className="chip" aria-pressed=${!addingGroup && group === g} onClick=${() => { setGroup(g); setAddingGroup(false); }}>${g}</button>`)}
+          <button type="button" className="chip" aria-pressed=${addingGroup} onClick=${() => setAddingGroup(true)}>+ New group</button>
+        </div>
+        ${addingGroup && html`<input style=${{ marginTop: 10 }} value=${newGroup} maxLength="24" autoFocus onChange=${e => setNewGroup(e.target.value)} placeholder="Group name, like Soccer team" aria-label="New group name" />`}
+      </div>
+
+      <div className="field">
+        <span className="label">How often do you want to catch up?</span>
+        <div className="chips" role="group" aria-label="Catch-up frequency">
+          ${FREQS.map(f => html`<button type="button" key=${f.d} className="chip" aria-pressed=${!custom && Number(freq) === f.d} onClick=${() => { setFreq(f.d); setCustom(false); }}>${f.l}</button>`)}
+          <button type="button" className="chip" aria-pressed=${custom} onClick=${() => setCustom(true)}>Custom</button>
+        </div>
+        ${custom && html`<label className="inline">Every <input type="number" min="1" max="365" value=${freq} style=${{ width: 90 }} onChange=${e => setFreq(e.target.value)} /> days</label>`}
+      </div>
+
+      <div className="field">
+        <span className="label">Birthday (optional)</span>
+        <div style=${{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <select value=${bMonth} onChange=${e => changeMonth(Number(e.target.value))} aria-label="Birthday month">
+            <option value="0">No birthday</option>
+            ${MONTHS.map((mn, i) => html`<option key=${i} value=${i + 1}>${mn}</option>`)}
+          </select>
+          <select value=${bDay} disabled=${!bMonth} onChange=${e => { setBDay(Number(e.target.value)); setErr(''); }} aria-label="Birthday day">
+            <option value="0">Day</option>
+            ${Array.from({ length: bMonth ? daysInMonth(bMonth) : 31 }, (_, i) => html`<option key=${i} value=${i + 1}>${i + 1}</option>`)}
+          </select>
+        </div>
+      </div>
+
+      <div className="field">
+        <label className="label" htmlFor="pf-follow">Follow up by (optional)</label>
+        <div style=${{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input id="pf-follow" type="date" value=${followDate} style=${{ maxWidth: 180 }} onChange=${e => { setFollowDate(e.target.value); setErr(''); }} />
+          <input value=${followNote} maxLength="80" style=${{ flex: '1 1 180px' }} onChange=${e => { setFollowNote(e.target.value); setErr(''); }}
+            placeholder="Like: Reply about the work trial" aria-label="Follow-up note" />
+        </div>
+        ${(followDate || followNote) && html`<button type="button" className="link" onClick=${() => { setFollowDate(''); setFollowNote(''); }}>Clear follow-up</button>`}
+      </div>
+
+      ${mode === 'add' && html`<div className="field">
+        <label className="label" htmlFor="pf-since">When did you last talk?</label>
+        <input id="pf-since" type="date" value=${since} max=${today} style=${{ maxWidth: 220 }} onChange=${e => setSince(e.target.value || today)} />
+      </div>`}
+
+      <div className="field">
+        <label className="label" htmlFor="pf-met">How you met (optional)</label>
+        <input id="pf-met" value=${howMet} maxLength="120" onChange=${e => setHowMet(e.target.value)} placeholder="Like: roommates freshman year" />
+      </div>
+
+      <div className="field">
+        <label className="label" htmlFor="pf-tz">Time zone: pick their city (optional)</label>
+        <select id="pf-tz" value=${city} onChange=${e => setCity(e.target.value)} style=${{ width: '100%', maxWidth: 340 }}>
+          <option value="">Not set</option>
+          ${person && person.timeZone && !CITIES.some(c => c.city === person.timeZone.city) && html`<option value=${person.timeZone.city}>${person.timeZone.city}</option>`}
+          ${CITY_GROUPS.map(([region, rows]) => html`<optgroup key=${region} label=${region}>
+            ${rows.map(c => html`<option key=${c.city} value=${c.city}>${c.city}, ${c.country}</option>`)}
+          </optgroup>`)}
+        </select>
+        <p className="hint">Shows their local time, and counts birthdays by their date.</p>
+      </div>
+
+      <div className="field">
+        <label className="label" htmlFor="pf-notes">Notes</label>
+        <textarea id="pf-notes" value=${notes} maxLength="400" onChange=${e => setNotes(e.target.value)} placeholder="Things to remember, like their new job or a trip they're planning" />
+      </div>
+
+      ${err && html`<p className="err" role="alert">${err}</p>`}
+
+      <div className="modal-actions">
+        ${mode === 'edit' && html`<button type="button" className="btn danger" onClick=${onRemove}>Remove</button>`}
+        <div className="right">
+          <button type="button" className="btn ghost" onClick=${onCancel}>Cancel</button>
+          <button type="button" className="btn primary" onClick=${submit}>${mode === 'add' ? 'Add to orbit' : 'Save changes'}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function Confirm({ title, body, label, onYes, onNo }) {
+  return html`<div className="modal-bg" onMouseDown=${e => { if (e.target === e.currentTarget) onNo(); }}>
+    <div className="modal small" role="alertdialog" aria-modal="true" aria-labelledby="cf-title">
+      <h2 id="cf-title" className="modal-title">${title}</h2>
+      <p className="muted" style=${{ margin: 0 }}>${body}</p>
+      <div className="modal-actions">
+        <div className="right">
+          <button className="btn ghost" onClick=${onNo}>Cancel</button>
+          <button className="btn danger solid" autoFocus onClick=${onYes}>${label}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ================= app ================= */
+function App() {
+  const [data, setData] = useState(loadData);
+  const [selectedId, setSelectedId] = useState(null);
+  const [form, setForm] = useState(null);       // { mode: 'add' } or { mode: 'edit', person }
+  const [confirm, setConfirm] = useState(null); // { title, body, label, action }
+  const [group, setGroup] = useState('All');
+  const [query, setQuery] = useState('');
+  const [ahead, setAhead] = useState(0);        // look-ahead in days
+  const [view, setView] = useState('orbit');
+  const [paused, setPaused] = useState(false);
+  const [motion, setMotion] = useState(loadMotion); // 'on' | 'off'
+  const [launch, setLaunch] = useState(null);    // last logged catch-up, to animate its planet
+  const [sheetMin, setSheetMin] = useState(false); // phone: panel tucked down
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const searchRef = useRef(null);
+
+  const today = todayISO();
+  const now = addDays(today, ahead);
+  const q = query.trim().toLowerCase();
+
+  const notify = useCallback(msg => {
+    setToast({ msg, k: Date.now() });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  // Persist every change
+  useEffect(() => { if (!saveData(data)) notify('Storage is full. Remove a few photos to keep saving.'); }, [data, notify]);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-motion', motion);
+    try { localStorage.setItem(MOTION_KEY, motion); } catch (e) {}
+  }, [motion]);
+
+  const groups = useMemo(() => [...new Set(data.people.map(p => p.group))].sort(), [data.people]);
+  useEffect(() => { if (group !== 'All' && !groups.includes(group)) setGroup('All'); }, [groups, group]);
+
+  const items = useMemo(() => data.people.map(p => {
+    const m = measure(p, data.interactions, now);
+    const m0 = ahead ? measure(p, data.interactions, today) : m;
+    const bd = bdayDays(p, now);
+    const fu = followDays(p, now);
+    const dim = (group !== 'All' && p.group !== group) || (q !== '' && !matches(p, q));
+    return { p, m, m0, bd, fu, dim, r: radiusFor(m.ratio) };
+  }), [data, now, today, ahead, group, q]);
+
+  const selected = items.find(x => x.p.id === selectedId);
+  const noMatch = items.length > 0 && items.every(x => x.dim);
+
+  // Keyboard: "/" focuses search, Escape closes the top-most layer
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key === '/' && !form && !confirm) {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (!/^(INPUT|TEXTAREA|SELECT)$/.test(tag) && searchRef.current) { e.preventDefault(); searchRef.current.focus(); }
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      if (confirm) setConfirm(null); else if (form) setForm(null); else if (selectedId) setSelectedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirm, form, selectedId]);
+
+  /* ----- actions ----- */
+  const openPerson = id => { setSelectedId(id); setSheetMin(false); };
+  const savePerson = vals => {
+    if (form.mode === 'add') {
+      const p = { id: uid(), points: [], ...vals, angle: (data.people.length * 137.508 + hashStr(vals.name) % 17) % 360, createdAt: today };
+      setData(d => ops.addPerson(d, p));
+      openPerson(p.id);
+      if (group !== 'All' && group !== p.group) setGroup('All');
+      if (q && !matches(p, q)) setQuery('');
+      notify(`${firstName(p.name)} joined your orbit`);
+    } else {
+      setData(d => ops.updatePerson(d, form.person.id, vals));
+      notify('Changes saved');
+    }
+    setForm(null);
+  };
+
+  const logInteraction = (personId, type, date, note) => {
+    const p = data.people.find(x => x.id === personId);
+    if (!p) return;
+    const entry = { id: uid(), personId, type, date, note: note.trim() };
+    setData(d => ops.addInteraction(d, entry));
+    const after = measure(p, [...data.interactions, entry], today);
+    notify(`Logged ${typeOf(type).phrase} with ${firstName(p.name)}.${after.status === 'ok' ? ' Back on track.' : ''}`);
+    setLaunch({ id: personId, k: Date.now() });
+    // On phones the panel covers the orbit, so tuck it down to show the planet moving
+    if (view === 'orbit' && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
+      setSheetMin(true);
+      const orbit = document.querySelector('.orbit');
+      if (orbit && orbit.scrollIntoView) orbit.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+  const updateInteraction = (id, vals) => { setData(d => ops.updateInteraction(d, id, vals)); notify('Catch-up updated'); };
+  const deleteInteraction = id => { setData(d => ops.deleteInteraction(d, id)); notify('Catch-up deleted'); };
+
+  const askRemove = p => setConfirm({
+    title: `Remove ${p.name}?`,
+    body: 'They and their catch-up history will be deleted from your orbit. This can\u2019t be undone.',
+    label: 'Remove',
+    action: () => {
+      setData(d => ops.removePerson(d, p.id));
+      setSelectedId(null); setForm(null);
+      notify(`${firstName(p.name)} removed`);
+    },
+  });
+
+  const askClear = () => setConfirm({
+    title: 'Clear all data?',
+    body: 'Everyone in your orbit and all history will be deleted from this browser.',
+    label: 'Clear everything',
+    action: () => { setData(EMPTY); setSelectedId(null); setGroup('All'); setQuery(''); setAhead(0); notify('Orbit cleared'); },
+  });
+
+  const setMePhoto = async file => {
+    try { const photo = await resizeImage(file); setData(d => ops.setMyPhoto(d, photo)); }
+    catch (x) { notify(x.message); }
+  };
+
+  const empty = data.people.length === 0;
+  const showList = view === 'list' && !empty;
+
+  return html`<${React.Fragment}>
+    <${Sky} />
+    <div className="app">
+      <header className="top">
+        <div className="brand">
+          <${Logo} />
+          <div><h1>Orbit</h1><p>See who you're drifting away from.</p></div>
+        </div>
+        <div className="top-actions">
+          ${!empty && html`<div className="seg" role="group" aria-label="View">
+            <button aria-pressed=${view === 'orbit'} onClick=${() => setView('orbit')}>Orbit</button>
+            <button aria-pressed=${view === 'list'} onClick=${() => setView('list')}>List</button>
+          </div>`}
+          <button className="btn primary" onClick=${() => setForm({ mode: 'add' })}>+ Add person</button>
+        </div>
+      </header>
+
+      ${!empty && html`<section className="controls">
+        <div className="chips" role="group" aria-label="Filter by group">
+          ${['All', ...groups].map(g => html`<button key=${g} className="chip" aria-pressed=${group === g} onClick=${() => setGroup(g)}>${g}</button>`)}
+        </div>
+        <${SearchBox} items=${items} query=${query} setQuery=${setQuery} onPick=${openPerson} inputRef=${searchRef} />
+        <div className="ahead">
+          <label htmlFor="ahead">Look ahead</label>
+          <input id="ahead" type="range" min="0" max="42" step="1" value=${ahead} onChange=${e => setAhead(Number(e.target.value))} />
+          <output htmlFor="ahead">${ahead === 0 ? 'Today' : `In ${ahead} day${ahead === 1 ? '' : 's'}`}</output>
+          ${ahead > 0 && html`<button className="link" onClick=${() => setAhead(0)}>Back to today</button>`}
+        </div>
+      </section>`}
+
+      <main className="stage-wrap">
+        <div>
+          ${showList
+            ? html`<${ListView} items=${items} onSelect=${openPerson} />`
+            : html`<${OrbitView} items=${items} selectedId=${selectedId} launch=${launch} onSelect=${openPerson}
+                me=${data.me} onMePhoto=${setMePhoto} paused=${paused} setPaused=${setPaused} motionOn=${motion === 'on'} setMotion=${setMotion}
+                empty=${empty} noMatch=${noMatch} onAdd=${() => setForm({ mode: 'add' })}
+                onSample=${() => { setData(sampleData()); notify('Sample people added. Clear them anytime below.'); }}
+                previewDate=${ahead > 0 ? now : null} />`}
+        </div>
+        ${!empty && html`<aside className="side">
+          ${ahead > 0
+            ? html`<${Forecast} items=${items} now=${now} onSelect=${openPerson} />`
+            : html`<${NextUp} items=${items} onSelect=${openPerson} />`}
+          <${BirthdaysCard} items=${items} onSelect=${openPerson} />
+          <${Legend} items=${items} />
+        </aside>`}
+      </main>
+
+      <footer className="foot">
+        <span>Your orbit is saved in this browser only.</span>
+        ${!empty && html`<button className="link" onClick=${askClear}>Clear all data</button>`}
+      </footer>
+    </div>
+
+    ${selected && html`<${Drawer} p=${selected.p} m=${selected.m0} collapsed=${sheetMin} onExpand=${() => setSheetMin(false)}
+      bd=${bdayDays(selected.p, today)}
+      fu=${followDays(selected.p, today)} onFollowDone=${id => { setData(d => ops.clearFollowUp(d, id)); notify('Follow-up done'); }}
+      interactions=${data.interactions} today=${today}
+      onClose=${() => setSelectedId(null)} onLog=${logInteraction} onUpdate=${updateInteraction} onDelete=${deleteInteraction}
+      onAddPoint=${(id, text) => setData(d => ops.addPoint(d, id, text))}
+      onTogglePoint=${(id, pid) => setData(d => ops.togglePoint(d, id, pid))}
+      onDeletePoint=${(id, pid) => setData(d => ops.deletePoint(d, id, pid))}
+      onClearDone=${id => setData(d => ops.clearDonePoints(d, id))}
+      onEdit=${() => setForm({ mode: 'edit', person: selected.p })} onRemove=${() => askRemove(selected.p)} />`}
+    ${form && html`<${PersonForm} mode=${form.mode} person=${form.person} groups=${groups} today=${today}
+      onSave=${savePerson} onCancel=${() => setForm(null)} onRemove=${() => askRemove(form.person)} />`}
+    ${confirm && html`<${Confirm} title=${confirm.title} body=${confirm.body} label=${confirm.label}
+      onNo=${() => setConfirm(null)} onYes=${() => { const a = confirm.action; setConfirm(null); a(); }} />`}
+    ${toast && html`<div key=${toast.k} className="toast" role="status">${toast.msg}</div>`}
+  <//>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+</script>
+</body>
+</html>
